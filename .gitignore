@@ -3,4 +3,4 @@ wad/
 *.swp
 *~
 .DS_Store
-
+*.wad

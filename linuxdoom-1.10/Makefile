@@ -6,9 +6,11 @@
 #
 CC=  gcc  # gcc or g++
 
-CFLAGS=-g -Wall -std=gnu17 -fcommon -DNORMALUNIX -DLINUX # -DUSEASM
-LDFLAGS=-L/usr/X11R6/lib
-LIBS=-lXext -lX11 -lm -lasound
+# CFLAGS=-g -Wall -std=gnu17 -fcommon -DNORMALUNIX -DLINUX # -DUSEASM
+CFLAGS=-g -Wall -std=gnu17 -fcommon -DNORMALUNIX -DLINUX -static -no-pie -fno-pie
+# LDFLAGS=-L/usr/X11R6/lib
+# LIBS=-lXext -lX11 -lm -lasound
+LIBS=-lm
 
 # subdirectory for objects
 O=linux

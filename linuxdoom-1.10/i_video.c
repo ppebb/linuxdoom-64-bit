@@ -21,6 +21,7 @@
 //
 //-----------------------------------------------------------------------------
 
+#if 0
 static const char
 rcsid[] = "$Id: i_x.c,v 1.6 1997/02/03 22:45:10 b1 Exp $";
 
@@ -1122,6 +1123,50 @@ void I_InitGraphics(void)
     screens[0] = (unsigned char *) malloc (SCREENWIDTH * SCREENHEIGHT);
 
 }
+#endif
 
+#include <stdlib.h>
+#include <string.h>
+#include "doomdef.h"
+#include "d_event.h"
+#include "d_main.h"
+#include "i_system.h"
+#include "i_video.h"
+#include "v_video.h"
 
+static unsigned int pal32[256];
+static unsigned int *fb;
 
+void I_InitGraphics(void){
+    screens[0] = (unsigned char *) malloc(SCREENWIDTH * SCREENHEIGHT);
+    fb = (unsigned int *) malloc(SCREENWIDTH * SCREENHEIGHT * 4); // Fake framebuffer
+}
+
+void I_ShutdownGraphics(void) {}
+void I_StartFrame(void) {}
+void I_UpdateNoBlit(void) {}
+void I_StartTic(void) {
+	// TODO: read input
+}
+
+void I_SetPalette(byte *palette){
+    int i, r, g, b;
+    for (i = 0; i < 256; i++){
+        r = gammatable[usegamma][*palette++];
+        g = gammatable[usegamma][*palette++];
+        b = gammatable[usegamma][*palette++];
+        pal32[i] = (r << 16) | (g << 8) | b;
+    }
+}
+
+void I_FinishUpdate(void){
+    int i;
+    for (i = 0; i < SCREENWIDTH * SCREENHEIGHT; i++){
+        fb[i] = pal32[screens[0][i]];
+	}
+	// TODO: write out to frame buffer
+}
+
+void I_ReadScreen(byte *scr){
+    memcpy(scr, screens[0], SCREENWIDTH * SCREENHEIGHT);
+}
