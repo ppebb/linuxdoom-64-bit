@@ -1125,28 +1125,248 @@ void I_InitGraphics(void)
 }
 #endif
 
-#include <stdlib.h>
-#include <string.h>
 #include "doomdef.h"
-#include "d_event.h"
 #include "d_main.h"
+#include "d_event.h"
 #include "i_system.h"
 #include "i_video.h"
 #include "v_video.h"
+#include <fcntl.h>
+#include <linux/fb.h>
+#include <linux/kd.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
 
+enum Key : uint8_t {
+    SC_NONE = 0x00,
+    SC_ESC = 0x01,
+    SC_NUM_1 = 0x02,
+    SC_NUM_2 = 0x03,
+    SC_NUM_3 = 0x04,
+    SC_NUM_4 = 0x05,
+    SC_NUM_5 = 0x06,
+    SC_NUM_6 = 0x07,
+    SC_NUM_7 = 0x08,
+    SC_NUM_8 = 0x09,
+    SC_NUM_9 = 0x0A,
+    SC_NUM_0 = 0x0B,
+    SC_MINUS = 0x0C,
+    SC_EQUALS = 0x0D,
+    SC_BACKSPACE = 0x0E,
+    SC_TAB = 0x0F,
+    SC_Q = 0x10,
+    SC_W = 0x11,
+    SC_E = 0x12,
+    SC_R = 0x13,
+    SC_T = 0x14,
+    SC_Y = 0x15,
+    SC_U = 0x16,
+    SC_I = 0x17,
+    SC_O = 0x18,
+    SC_P = 0x19,
+    SC_LBRACKET = 0x1A,
+    SC_RBRACKET = 0x1B,
+    SC_ENTER = 0x1C,
+    SC_LCTRL = 0x1D,
+    SC_A = 0x1E,
+    SC_S = 0x1F,
+    SC_D = 0x20,
+    SC_F = 0x21,
+    SC_G = 0x22,
+    SC_H = 0x23,
+    SC_J = 0x24,
+    SC_K = 0x25,
+    SC_L = 0x26,
+    SC_SEMICOLON = 0x27,
+    SC_APOSTROPHE = 0x28,
+    SC_GRAVE = 0x29,
+    SC_LSHIFT = 0x2A,
+    SC_BACKSLASH = 0x2B,
+    SC_Z = 0x2C,
+    SC_X = 0x2D,
+    SC_C = 0x2E,
+    SC_V = 0x2F,
+    SC_B = 0x30,
+    SC_N = 0x31,
+    SC_M = 0x32,
+    SC_COMMA = 0x33,
+    SC_PERIOD = 0x34,
+    SC_SLASH = 0x35,
+    SC_RSHIFT = 0x36,
+    SC_KP_MULTIPLY = 0x37,
+    SC_LALT = 0x38,
+    SC_SPACE = 0x39,
+    SC_CAPSLOCK = 0x3A,
+    SC_F1 = 0x3B,
+    SC_F2 = 0x3C,
+    SC_F3 = 0x3D,
+    SC_F4 = 0x3E,
+    SC_F5 = 0x3F,
+    SC_F6 = 0x40,
+    SC_F7 = 0x41,
+    SC_F8 = 0x42,
+    SC_F9 = 0x43,
+    SC_F10 = 0x44,
+    SC_NUMLOCK = 0x45,
+    SC_SCROLLLOCK = 0x46,
+    SC_KP_7 = 0x47,
+    SC_KP_8 = 0x48,
+    SC_KP_9 = 0x49,
+    SC_KP_MINUS = 0x4A,
+    SC_KP_4 = 0x4B,
+    SC_KP_5 = 0x4C,
+    SC_KP_6 = 0x4D,
+    SC_KP_PLUS = 0x4E,
+    SC_KP_1 = 0x4F,
+    SC_KP_2 = 0x50,
+    SC_KP_3 = 0x51,
+    SC_KP_0 = 0x52,
+    SC_KP_PERIOD = 0x53,
+    SC_F11 = 0x57,
+    SC_F12 = 0x58,
+};
+
+// Extended Scancode Set 1 (preceded by 0xE0)
+enum Extended : uint16_t {
+    SC_EX_KP_ENTER = 0xE0 + 0x1C,
+    SC_EX_RCTRL = 0xE0 + 0x1D,
+    SC_EX_KP_SLASH = 0xE0 + 0x35,
+    SC_EX_RALT = 0xE0 + 0x38,
+    SC_EX_HOME = 0xE0 + 0x47,
+    SC_EX_UP = 0xE0 + 0x48,
+    SC_EX_PAGE_UP = 0xE0 + 0x49,
+    SC_EX_LEFT = 0xE0 + 0x4B,
+    SC_EX_RIGHT = 0xE0 + 0x4D,
+    SC_EX_END = 0xE0 + 0x4F,
+    SC_EX_DOWN = 0xE0 + 0x50,
+    SC_EX_PAGE_DOWN = 0xE0 + 0x51,
+    SC_EX_INSERT = 0xE0 + 0x52,
+    SC_EX_DELETE = 0xE0 + 0x53,
+    SC_EX_LSUPER = 0xE0 + 0x5B,
+    SC_EX_RSUPER = 0xE0 + 0x5C,
+    SC_EX_MENU = 0xE0 + 0x5D,
+};
+
+static unsigned int scrW;
+static unsigned int scrH;
+static unsigned int scale;
 static unsigned int pal32[256];
+static int fdScreen;
 static unsigned int *fb;
+static int kbd_fd;
+
+uint8_t sc_to_key[512] = {};
 
 void I_InitGraphics(void){
     screens[0] = (unsigned char *) malloc(SCREENWIDTH * SCREENHEIGHT);
-    fb = (unsigned int *) malloc(SCREENWIDTH * SCREENHEIGHT * 4); // Fake framebuffer
+
+    printf("Opening framebuffer\n");
+    // open file descriptor and get info
+    fdScreen = open("/dev/vga", O_RDWR);
+    if (fdScreen < 0)
+	I_Error("Failed to open /dev/vga, %d\n", fdScreen);
+
+
+    struct fb_var_screeninfo varInfo;
+    ioctl(fdScreen, FBIOGET_VSCREENINFO, &varInfo);
+    ioctl(fdScreen, KDSETMODE, KD_GRAPHICS);
+
+    if (varInfo.bits_per_pixel != 32)
+	I_Error("Incompatible bits per pixel, %d\n", varInfo.bits_per_pixel);
+
+    scrW = varInfo.width;
+    scrH = varInfo.height;
+    int verticalScale = scrH / SCREENHEIGHT;
+    int horizontalScale = scrW / SCREENWIDTH;
+    // Take the smaller of the two, this is the highest scale we can achieve.
+    scale = verticalScale < horizontalScale ? verticalScale : horizontalScale;
+    printf("Using nn scale of %d\n", scale);
+
+    fb = (unsigned int *)mmap(0, SCREENWIDTH * SCREENHEIGHT, PROT_READ | PROT_WRITE, MAP_SHARED, fdScreen, 0);
+
+    printf("Opening input buffer\n");
+    kbd_fd = open("/dev/tty", O_RDONLY);
+    if (kbd_fd < 0)
+	I_Error("Failed to open /dev/tty, %d\n", kbd_fd);
+
+    // TODO: Map remaining keys
+    // We also initialize scancode mappings here
+    sc_to_key[SC_ESC] = KEY_ESCAPE;
+    sc_to_key[SC_ENTER] = KEY_ENTER;
+    sc_to_key[SC_EX_RIGHT] = KEY_RIGHTARROW;
+    sc_to_key[SC_EX_LEFT] = KEY_LEFTARROW;
+    sc_to_key[SC_EX_UP] = KEY_UPARROW;
+    sc_to_key[SC_EX_DOWN] = KEY_DOWNARROW;
 }
 
-void I_ShutdownGraphics(void) {}
+void I_ShutdownGraphics(void) {
+    munmap(fb, SCREENWIDTH * SCREENHEIGHT);
+    ioctl(fdScreen, KDSETMODE, KD_TEXT);
+    close(kbd_fd);
+}
+
 void I_StartFrame(void) {}
 void I_UpdateNoBlit(void) {}
+
+#define KEY_PRESS_EVENT 1
+#define KEY_RELEASE_EVENT 2
+
+struct input_event {
+    int64_t tv_sec;
+    int64_t tv_usec;
+    uint16_t type; // EV_KEY = 1
+    uint16_t code; // linux KEY_* code
+    int32_t value; // 1 = press, 0 = release
+};
+
 void I_StartTic(void) {
-	// TODO: read input
+    struct input_event event;
+
+    while (true) {
+        int ret = read(kbd_fd, &event, sizeof(event));
+        if (ret <= 0)
+            break;
+
+        if (event.type != 1) {
+            printf("Event is of wrong type %d.\n", event.type);
+            continue;
+        }
+
+        event_t doom_event;
+        if (event.code > 512) {
+            printf("Event code was too big, %d\n", event.code);
+            continue;
+        }
+
+        int key = sc_to_key[event.code];
+        if (key == 0) {
+            printf("Ignoring unknown sc %d\n", event.code);
+            continue;
+        }
+
+        doom_event.data1 = key;
+
+        switch (event.value) {
+            case KEY_PRESS_EVENT: {
+                doom_event.type = ev_keydown;
+                break;
+            }
+            case KEY_RELEASE_EVENT: {
+                doom_event.type = ev_keyup;
+                break;
+            }
+            default: {
+                printf("key event is of wrong value %d.\n", event.value);
+                continue;
+            }
+        }
+
+        D_PostEvent(&doom_event);
+    }
 }
 
 void I_SetPalette(byte *palette){
@@ -1161,10 +1381,14 @@ void I_SetPalette(byte *palette){
 
 void I_FinishUpdate(void){
     int i;
-    for (i = 0; i < SCREENWIDTH * SCREENHEIGHT; i++){
-        fb[i] = pal32[screens[0][i]];
-	}
-	// TODO: write out to frame buffer
+    for (i = 0; i < SCREENWIDTH * SCREENHEIGHT; i++) {
+        // Since we're drawing a smaller window than our framebuffer, we need to skip at the end of each of our lines
+        int row = i / SCREENWIDTH;
+        int col = i % SCREENWIDTH;
+
+        // TODO: Nearest neighbor scaling
+        fb[row * scrW + col] = pal32[screens[0][i]];
+    }
 }
 
 void I_ReadScreen(byte *scr){
