@@ -1293,14 +1293,73 @@ void I_InitGraphics(void){
     if (kbd_fd < 0)
 	I_Error("Failed to open /dev/tty, %d\n", kbd_fd);
 
-    // TODO: Map remaining keys
     // We also initialize scancode mappings here
+    sc_to_key[SC_EX_LEFT] = KEY_LEFTARROW;
+    sc_to_key[SC_EX_RIGHT] = KEY_RIGHTARROW;
+    sc_to_key[SC_EX_DOWN] = KEY_DOWNARROW;
+    sc_to_key[SC_EX_UP] = KEY_UPARROW;
     sc_to_key[SC_ESC] = KEY_ESCAPE;
     sc_to_key[SC_ENTER] = KEY_ENTER;
-    sc_to_key[SC_EX_RIGHT] = KEY_RIGHTARROW;
-    sc_to_key[SC_EX_LEFT] = KEY_LEFTARROW;
-    sc_to_key[SC_EX_UP] = KEY_UPARROW;
-    sc_to_key[SC_EX_DOWN] = KEY_DOWNARROW;
+    sc_to_key[SC_TAB] = KEY_TAB;
+    sc_to_key[SC_ENTER] = KEY_ENTER;
+
+    sc_to_key[SC_F1] = KEY_F1;
+    sc_to_key[SC_F2] = KEY_F2;
+    sc_to_key[SC_F3] = KEY_F3;
+    sc_to_key[SC_F4] = KEY_F4;
+    sc_to_key[SC_F5] = KEY_F5;
+    sc_to_key[SC_F6] = KEY_F6;
+    sc_to_key[SC_F7] = KEY_F7;
+    sc_to_key[SC_F8] = KEY_F8;
+    sc_to_key[SC_F9] = KEY_F9;
+    sc_to_key[SC_F10] = KEY_F10;
+    sc_to_key[SC_F11] = KEY_F11;
+    sc_to_key[SC_F12] = KEY_F12;
+
+    sc_to_key[SC_BACKSPACE] = KEY_BACKSPACE;
+    sc_to_key[SC_EX_DELETE] = KEY_BACKSPACE;
+
+    sc_to_key[SC_EQUALS] = KEY_EQUALS;
+    sc_to_key[SC_MINUS] = KEY_MINUS;
+
+    sc_to_key[SC_LSHIFT] = KEY_RSHIFT;
+    sc_to_key[SC_RSHIFT] = KEY_RSHIFT;
+
+    sc_to_key[SC_LCTRL] = KEY_RCTRL;
+    sc_to_key[SC_EX_RCTRL] = KEY_RCTRL;
+
+    sc_to_key[SC_LALT] = KEY_RALT;
+    sc_to_key[SC_EX_RALT] = KEY_RALT;
+
+    sc_to_key[SC_SPACE] = ' ';
+
+    sc_to_key[SC_Q] = 'q';
+    sc_to_key[SC_W] = 'w';
+    sc_to_key[SC_E] = 'e';
+    sc_to_key[SC_R] = 'r';
+    sc_to_key[SC_T] = 't';
+    sc_to_key[SC_Y] = 'y';
+    sc_to_key[SC_U] = 'u';
+    sc_to_key[SC_I] = 'i';
+    sc_to_key[SC_O] = 'o';
+    sc_to_key[SC_P] = 'p';
+    sc_to_key[SC_A] = 'a';
+    sc_to_key[SC_S] = 's';
+    sc_to_key[SC_D] = 'd';
+    sc_to_key[SC_F] = 'f';
+    sc_to_key[SC_G] = 'g';
+    sc_to_key[SC_H] = 'h';
+    sc_to_key[SC_J] = 'j';
+    sc_to_key[SC_K] = 'k';
+    sc_to_key[SC_L] = 'l';
+    sc_to_key[SC_Z] = 'z';
+    sc_to_key[SC_X] = 'x';
+    sc_to_key[SC_C] = 'c';
+    sc_to_key[SC_V] = 'v';
+    sc_to_key[SC_B] = 'b';
+    sc_to_key[SC_N] = 'n';
+    sc_to_key[SC_M] = 'm';
+
 }
 
 void I_ShutdownGraphics(void) {
