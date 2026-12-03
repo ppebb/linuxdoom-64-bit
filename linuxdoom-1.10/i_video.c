@@ -1,4 +1,4 @@
-// Emacs style mode select   -*- C++ -*- 
+// Emacs style mode select   -*- C++ -*-
 //-----------------------------------------------------------------------------
 //
 // $Id:$
@@ -26,14 +26,14 @@ static const char
 rcsid[] = "$Id: i_x.c,v 1.6 1997/02/03 22:45:10 b1 Exp $";
 
 #include <stdlib.h>
-#include <unistd.h>
 #include <sys/ipc.h>
 #include <sys/shm.h>
+#include <unistd.h>
 
+#include <X11/keysym.h>
+#include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
-#include <X11/Xatom.h>
-#include <X11/keysym.h>
 
 #include <X11/extensions/XShm.h>
 // Had to dig up XShm.c for this one.
@@ -43,23 +43,23 @@ int XShmGetEventBase( Display* dpy ); // problems with g++?
 #endif
 
 #include <stdarg.h>
+#include <sys/socket.h>
 #include <sys/time.h>
 #include <sys/types.h>
-#include <sys/socket.h>
 
-#include <netinet/in.h>
 #include <errno.h>
+#include <netinet/in.h>
 #include <signal.h>
 
+#include "d_main.h"
 #include "doomstat.h"
 #include "i_system.h"
-#include "v_video.h"
 #include "m_argv.h"
-#include "d_main.h"
+#include "v_video.h"
 
 #include "doomdef.h"
 
-#define POINTER_WARP_COUNTDOWN	1
+#define POINTER_WARP_COUNTDOWN 1
 
 Display*	X_display=0;
 Window		X_mainWindow;
@@ -114,7 +114,7 @@ static boolean		needResize;
 static int		pendingWidth, pendingHeight;
 
 // auto-press a key after a few seconds to skip the demo loop
-#define AUTOADVANCE_TICS	(3*TICRATE)
+#define AUTOADVANCE_TICS (3 * TICRATE)
 static boolean		realInputSeen;
 static boolean		autoAdvanceSent;
 static int		startupTic = -1;
@@ -1125,20 +1125,20 @@ void I_InitGraphics(void)
 }
 #endif
 
-#include "doomdef.h"
-#include "d_main.h"
 #include "d_event.h"
+#include "d_main.h"
+#include "doomdef.h"
 #include "i_system.h"
 #include "i_video.h"
 #include "v_video.h"
 #include <fcntl.h>
 #include <linux/fb.h>
 #include <linux/kd.h>
-#include <stdlib.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
-#include <sys/mman.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 enum Key : uint8_t {
@@ -1261,22 +1261,21 @@ static int kbd_fd;
 
 uint8_t sc_to_key[512] = {};
 
-void I_InitGraphics(void){
-    screens[0] = (unsigned char *) malloc(SCREENWIDTH * SCREENHEIGHT);
+void I_InitGraphics(void) {
+    screens[0] = (unsigned char *)malloc(SCREENWIDTH * SCREENHEIGHT);
 
     printf("Opening framebuffer\n");
     // open file descriptor and get info
     fdScreen = open("/dev/vga", O_RDWR);
     if (fdScreen < 0)
-	I_Error("Failed to open /dev/vga, %d\n", fdScreen);
-
+        I_Error("Failed to open /dev/vga, %d\n", fdScreen);
 
     struct fb_var_screeninfo varInfo;
     ioctl(fdScreen, FBIOGET_VSCREENINFO, &varInfo);
     ioctl(fdScreen, KDSETMODE, KD_GRAPHICS);
 
     if (varInfo.bits_per_pixel != 32)
-	I_Error("Incompatible bits per pixel, %d\n", varInfo.bits_per_pixel);
+        I_Error("Incompatible bits per pixel, %d\n", varInfo.bits_per_pixel);
 
     scrW = varInfo.width;
     scrH = varInfo.height;
@@ -1291,7 +1290,7 @@ void I_InitGraphics(void){
     printf("Opening input buffer\n");
     kbd_fd = open("/dev/tty", O_RDONLY);
     if (kbd_fd < 0)
-	I_Error("Failed to open /dev/tty, %d\n", kbd_fd);
+        I_Error("Failed to open /dev/tty, %d\n", kbd_fd);
 
     // We also initialize scancode mappings here
     sc_to_key[SC_EX_LEFT] = KEY_LEFTARROW;
@@ -1359,7 +1358,6 @@ void I_InitGraphics(void){
     sc_to_key[SC_B] = 'b';
     sc_to_key[SC_N] = 'n';
     sc_to_key[SC_M] = 'm';
-
 }
 
 void I_ShutdownGraphics(void) {
@@ -1368,8 +1366,10 @@ void I_ShutdownGraphics(void) {
     close(kbd_fd);
 }
 
-void I_StartFrame(void) {}
-void I_UpdateNoBlit(void) {}
+void I_StartFrame(void) {
+}
+void I_UpdateNoBlit(void) {
+}
 
 #define KEY_PRESS_EVENT 1
 #define KEY_RELEASE_EVENT 2
@@ -1428,9 +1428,9 @@ void I_StartTic(void) {
     }
 }
 
-void I_SetPalette(byte *palette){
+void I_SetPalette(byte *palette) {
     int i, r, g, b;
-    for (i = 0; i < 256; i++){
+    for (i = 0; i < 256; i++) {
         r = gammatable[usegamma][*palette++];
         g = gammatable[usegamma][*palette++];
         b = gammatable[usegamma][*palette++];
@@ -1438,18 +1438,19 @@ void I_SetPalette(byte *palette){
     }
 }
 
-void I_FinishUpdate(void){
+void I_FinishUpdate(void) {
     int i;
     for (i = 0; i < SCREENWIDTH * SCREENHEIGHT; i++) {
         // Since we're drawing a smaller window than our framebuffer, we need to skip at the end of each of our lines
         int row = i / SCREENWIDTH;
         int col = i % SCREENWIDTH;
 
-        // TODO: Nearest neighbor scaling
-        fb[row * scrW + col] = pal32[screens[0][i]];
+        for (size_t j = 0; j < scale; j++)
+            for (size_t k = 0; k < scale; k++)
+                fb[((row * scale + j) * scrW) + col * scale + k] = pal32[screens[0][i]];
     }
 }
 
-void I_ReadScreen(byte *scr){
+void I_ReadScreen(byte *scr) {
     memcpy(scr, screens[0], SCREENWIDTH * SCREENHEIGHT);
 }
