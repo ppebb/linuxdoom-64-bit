@@ -1262,7 +1262,7 @@ static int kbd_fd;
 
 static struct fb_var_screeninfo varInfo;
 static unsigned int fb_stride; // pixels per row
-static size_t frame_pixels; //pixels per buffer frame
+static size_t frame_pixels;    // pixels per buffer frame
 static size_t map_bytes;
 static int back; // which buffer we are writing into
 static int dbuf; // is double buffering active?
@@ -1295,14 +1295,14 @@ void I_InitGraphics(void) {
 
     fb_stride = varInfo.xres_virtual ? varInfo.xres_virtual : scrW;
 
-    //do we have enough space to double buffer
+    // do we have enough space to double buffer
     dbuf = (varInfo.yres_virtual >= 2 * varInfo.yres) && !M_CheckParm("-singlebuffer");
     use_vsync = !M_CheckParm("-novsync");
-    
+
     frame_pixels = (size_t)fb_stride * varInfo.yres;
     map_bytes = frame_pixels * sizeof(unsigned int) * (dbuf ? 2 : 1);
     fb = (unsigned int *)mmap(0, map_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fdScreen, 0);
-    
+
     if (fb == (unsigned int *)MAP_FAILED)
         I_Error("Failed to mmap framebuffer\n");
     back = dbuf ? 1 : 0; // draw into the hidden buffer
@@ -1381,7 +1381,7 @@ void I_InitGraphics(void) {
     sc_to_key[SC_M] = 'm';
 
     for (size_t i = SC_NUM_1; i <= SC_NUM_9; i++)
-	sc_to_key[i] = '0' + i;
+        sc_to_key[i] = '0' + i;
 }
 
 void I_ShutdownGraphics(void) {
@@ -1420,10 +1420,8 @@ void I_StartTic(void) {
         if (ret <= 0)
             break;
 
-        if (event.type != 1) {
-            printf("Event is of wrong type %d.\n", event.type);
+        if (event.type != 1)
             continue;
-        }
 
         event_t doom_event;
         if (event.code > 512) {
@@ -1493,7 +1491,8 @@ void I_FinishUpdate(void) {
             back ^= 1;
             dbuf = 0;
             printf("FBIOPAN_DISPLAY failed, using single buffer\n");
-        } else {
+        }
+        else {
             back ^= 1;
         }
     }
