@@ -1130,6 +1130,7 @@ void I_InitGraphics(void)
 #include "doomdef.h"
 #include "i_system.h"
 #include "i_video.h"
+#include "m_argv.h" /* for M_CheckParm */
 #include "v_video.h"
 #include <fcntl.h>
 #include <linux/fb.h>
@@ -1140,6 +1141,13 @@ void I_InitGraphics(void)
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <unistd.h>
+
+#ifndef FBIOPAN_DISPLAY
+#define FBIOPAN_DISPLAY 0x4606
+#endif
+#ifndef FBIO_WAITFORVSYNC
+#define FBIO_WAITFORVSYNC 0x40044620
+#endif
 
 enum Key : uint8_t {
     SC_NONE = 0x00,
@@ -1259,6 +1267,14 @@ static int fdScreen;
 static unsigned int *fb;
 static int kbd_fd;
 
+static struct fb_var_screeninfo varInfo;
+static unsigned int fb_stride; // pixels per row
+static size_t frame_pixels; //pixels per buffer frame
+static size_t map_bytes;
+static int back; // which buffer we are writing into
+static int dbuf; // is double buffering active?
+static int use_vsync = 1;
+
 uint8_t sc_to_key[512] = {};
 
 void I_InitGraphics(void) {
@@ -1270,7 +1286,6 @@ void I_InitGraphics(void) {
     if (fdScreen < 0)
         I_Error("Failed to open /dev/vga, %d\n", fdScreen);
 
-    struct fb_var_screeninfo varInfo;
     ioctl(fdScreen, FBIOGET_VSCREENINFO, &varInfo);
     ioctl(fdScreen, KDSETMODE, KD_GRAPHICS);
 
@@ -1285,7 +1300,20 @@ void I_InitGraphics(void) {
     scale = verticalScale < horizontalScale ? verticalScale : horizontalScale;
     printf("Using nn scale of %d\n", scale);
 
-    fb = (unsigned int *)mmap(0, SCREENWIDTH * SCREENHEIGHT, PROT_READ | PROT_WRITE, MAP_SHARED, fdScreen, 0);
+    fb_stride = varInfo.xres_virtual ? varInfo.xres_virtual : scrW;
+
+    //do we have enough space to double buffer
+    dbuf = (varInfo.yres_virtual >= 2 * varInfo.yres) && !M_CheckParm("-singlebuffer");
+    use_vsync = !M_CheckParm("-novsync");
+    
+    frame_pixels = (size_t)fb_stride * varInfo.yres;
+    map_bytes = frame_pixels * sizeof(unsigned int) * (dbuf ? 2 : 1);
+    fb = (unsigned int *)mmap(0, map_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fdScreen, 0);
+    
+    if (fb == (unsigned int *)MAP_FAILED)
+        I_Error("Failed to mmap framebuffer\n");
+    back = dbuf ? 1 : 0; // draw into the hidden buffer
+    printf("Double buffering: %s, vsync: %s\n", dbuf ? "on" : "off", (dbuf && use_vsync) ? "on" : "off");
 
     printf("Opening input buffer\n");
     kbd_fd = open("/dev/tty", O_RDONLY);
@@ -1361,7 +1389,13 @@ void I_InitGraphics(void) {
 }
 
 void I_ShutdownGraphics(void) {
-    munmap(fb, SCREENWIDTH * SCREENHEIGHT);
+    if (fb && fb != (unsigned int *)MAP_FAILED) {
+        varInfo.xoffset = 0;
+        varInfo.yoffset = 0;
+        ioctl(fdScreen, FBIOPAN_DISPLAY, &varInfo);
+        munmap(fb, map_bytes);
+        fb = NULL;
+    }
     ioctl(fdScreen, KDSETMODE, KD_TEXT);
     close(kbd_fd);
 }
@@ -1440,6 +1474,7 @@ void I_SetPalette(byte *palette) {
 
 void I_FinishUpdate(void) {
     int i;
+    unsigned int *dst = fb + (size_t)back * frame_pixels;
     for (i = 0; i < SCREENWIDTH * SCREENHEIGHT; i++) {
         // Since we're drawing a smaller window than our framebuffer, we need to skip at the end of each of our lines
         int row = i / SCREENWIDTH;
@@ -1447,7 +1482,24 @@ void I_FinishUpdate(void) {
 
         for (size_t j = 0; j < scale; j++)
             for (size_t k = 0; k < scale; k++)
-                fb[((row * scale + j) * scrW) + col * scale + k] = pal32[screens[0][i]];
+                dst[((row * scale + j) * fb_stride) + col * scale + k] = pal32[screens[0][i]];
+    }
+
+    if (dbuf) {
+        if (use_vsync) {
+            uint32_t zero = 0;
+            if (ioctl(fdScreen, FBIO_WAITFORVSYNC, &zero) < 0)
+                use_vsync = 0;
+        }
+        varInfo.xoffset = 0;
+        varInfo.yoffset = back * varInfo.yres;
+        if (ioctl(fdScreen, FBIOPAN_DISPLAY, &varInfo) < 0) {
+            back ^= 1;
+            dbuf = 0;
+            printf("FBIOPAN_DISPLAY failed, using single buffer\n");
+        } else {
+            back ^= 1;
+        }
     }
 }
 
