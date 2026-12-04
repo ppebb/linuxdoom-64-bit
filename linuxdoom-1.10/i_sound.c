@@ -21,7 +21,6 @@
 //
 //-----------------------------------------------------------------------------
 
-#if 0
 static const char
 rcsid[] = "$Id: i_unix.c,v 1.5 1997/02/03 22:45:10 b1 Exp $";
 
@@ -42,10 +41,7 @@ rcsid[] = "$Id: i_unix.c,v 1.5 1997/02/03 22:45:10 b1 Exp $";
 #include <errno.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
-
-// Linux voxware output.
-#include <linux/soundcard.h>
-#include <alsa/asoundlib.h>
+#include <string.h>
 
 // Timer stuff. Experimental.
 #include <time.h>
@@ -106,7 +102,7 @@ static int flag = 0;
 int 		lengths[NUMSFX];
 
 // The actual output device.
-snd_pcm_t*	audio_handle;
+static int audio_fd = -1;
 
 // The global mixing buffer.
 // Basically, samples from all active internal channels
@@ -667,14 +663,10 @@ void I_UpdateSound( void )
 void
 I_SubmitSound(void)
 {
-  snd_pcm_sframes_t written;
-
-  if (!audio_handle)
+  if (audio_fd < 0)
     return;
 
-  written = snd_pcm_writei(audio_handle, mixbuffer, SAMPLECOUNT);
-  if (written < 0)
-    snd_pcm_recover(audio_handle, written, 0);
+  write(audio_fd, mixbuffer, SAMPLECOUNT * 4);
 }
 
 
@@ -730,8 +722,8 @@ void I_ShutdownSound(void)
 #endif
   
   // Cleaning up -releasing the DSP device.
-  if (audio_handle)
-    snd_pcm_close ( audio_handle );
+  if (audio_fd >= 0)
+    close(audio_fd);
 #endif
 
   // Done.
@@ -776,22 +768,13 @@ I_InitSound()
   // Secure and configure sound device first.
   fprintf( stderr, "I_InitSound: ");
   
-  audio_handle = NULL;
-  if (snd_pcm_open(&audio_handle, "default", SND_PCM_STREAM_PLAYBACK, 0) < 0)
+  audio_fd = open("/dev/dsp", O_WRONLY);
+  if (audio_fd < 0)
   {
-    fprintf(stderr, "Could not open ALSA audio device\n");
-    audio_handle = NULL;
+    fprintf(stderr, "I_InitSound: failed to open /dev/dsp\n");
+  } else {
+    fprintf(stderr, "I_InitSound: opened /dev/dsp\n");
   }
-  else if (snd_pcm_set_params(audio_handle, SND_PCM_FORMAT_S16_LE,
-			       SND_PCM_ACCESS_RW_INTERLEAVED, 2, SAMPLERATE,
-			       1, 100000) < 0)
-  {
-    fprintf(stderr, "Could not configure ALSA audio device\n");
-    snd_pcm_close(audio_handle);
-    audio_handle = NULL;
-  }
-
-  fprintf(stderr, " configured audio device\n" );
 
     
   // Initialize external data (all sounds) at start, keep static.
@@ -983,41 +966,3 @@ void I_SoundDelTimer()
   if ( I_SoundSetTimer( 0 ) == -1)
     fprintf( stderr, "I_SoundDelTimer: failed to remove interrupt. Doh!\n");
 }
-#endif
-
-#include <stdio.h>
-#include "i_sound.h"
-#include "w_wad.h"
-
-void I_InitSound(){}
-void I_UpdateSound(void){}
-void I_SubmitSound(void){}
-void I_ShutdownSound(void){}
-void I_SetChannels(){}
-
-int I_GetSfxLumpNum(sfxinfo_t *sfx){
-  char namebuf[9];
-  sprintf(namebuf, "ds%s", sfx->name);
-  return W_GetNumForName(namebuf);
-}
-
-int I_StartSound(int id, int vol, int sep, int pitch, int priority){
-  return 0;
-}
-void I_StopSound(int handle){}
-int I_SoundIsPlaying(int handle){
-  return 0;
-}
-void I_UpdateSoundParams(int handle, int vol, int sep, int pitch){}
-
-void I_InitMusic(void){}
-void I_ShutdownMusic(void){}
-void I_SetMusicVolume(int volume){}
-void I_PauseSong(int handle){}
-void I_ResumeSong(int handle){}
-int I_RegisterSong(void *data){
-  return 0;
-}
-void I_PlaySong(int handle, int looping){}
-void I_StopSong(int handle){}
-void I_UnRegisterSong(int handle){}
