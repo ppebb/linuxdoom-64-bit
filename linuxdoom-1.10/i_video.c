@@ -1142,13 +1142,6 @@ void I_InitGraphics(void)
 #include <sys/mman.h>
 #include <unistd.h>
 
-#ifndef FBIOPAN_DISPLAY
-#define FBIOPAN_DISPLAY 0x4606
-#endif
-#ifndef FBIO_WAITFORVSYNC
-#define FBIO_WAITFORVSYNC 0x40044620
-#endif
-
 enum Key : uint8_t {
     SC_NONE = 0x00,
     SC_ESC = 0x01,
