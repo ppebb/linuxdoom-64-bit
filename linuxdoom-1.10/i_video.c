@@ -1379,6 +1379,9 @@ void I_InitGraphics(void) {
     sc_to_key[SC_B] = 'b';
     sc_to_key[SC_N] = 'n';
     sc_to_key[SC_M] = 'm';
+
+    for (size_t i = SC_NUM_1; i <= SC_NUM_9; i++)
+	sc_to_key[i] = '0' + i;
 }
 
 void I_ShutdownGraphics(void) {
