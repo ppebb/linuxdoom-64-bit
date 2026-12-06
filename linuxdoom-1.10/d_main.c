@@ -364,7 +364,6 @@ void D_DoomLoop (void)
 	debugfile = fopen (filename,"w");
     }
 	
-    I_InitGraphics ();
 
     while (1)
     {
@@ -1099,6 +1098,9 @@ void D_DoomMain (void)
 
     printf ("I_Init: Setting up machine state.\n");
     I_Init ();
+
+    printf ("I_InitGraphics: Opening graphics and input devices\n");
+    I_InitGraphics ();
 
     printf ("D_CheckNetGame: Checking network game status.\n");
     D_CheckNetGame ();
